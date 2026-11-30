@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#121212">
 <title>RotLA — Bank</title>
+<script>try { var l = JSON.parse(localStorage.getItem('rotla_lang')); if (l && l !== 'en') location.replace('./' + location.search); } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -185,6 +186,7 @@ const FIREBASE_CONFIG = {
   appId: "1:430221975044:web:a71f7c9ec89263f58fdf51"
 };
 const FB_VER = '10.12.2';
+const LANG = 'en';
 
 // =====================================================================
 //  GAME DATA
@@ -382,7 +384,8 @@ function renderStart(err) {
   const recent = LS.get('rotla_recent', []);
   $('#app').innerHTML = `
     <div class="content"><div class="start">
-      <div class="logo"><div class="t1">Railways of the Lost Atlas</div><div class="t2">Bank</div></div>
+      <div style="display:flex;justify-content:flex-end">${langSwitch()}</div>
+      <div class="logo" style="margin-top:0"><div class="t1">Railways of the Lost Atlas</div><div class="t2">Bank</div></div>
       ${err ? `<div class="hint warn">${esc(err)}</div>` : ''}
       <div class="card">
         <div class="field-label">Join with table code</div>
@@ -396,6 +399,18 @@ function renderStart(err) {
   $('#join-code').onkeydown = e => { if (e.key === 'Enter') $('#join-btn').click(); };
   $('#create-btn').onclick = createTable;
   document.querySelectorAll('[data-recent]').forEach(b => b.onclick = () => openTable(b.dataset.recent));
+  bindLang();
+}
+// ---------- language ----------
+function langSwitch() {
+  return `<div class="chips">${['ru', 'en'].map(l => `<button class="chip small ${l === LANG ? 'sel' : ''}" data-lang="${l}">${l.toUpperCase()}</button>`).join('')}</div>`;
+}
+function bindLang() {
+  document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+    const l = b.dataset.lang;
+    LS.set('rotla_lang', l);
+    if (l !== LANG) location.replace((l === 'ru' ? './' : 'en.html') + location.search);
+  });
 }
 async function createTable() {
   if (!api) return toast('No connection to the server', 'err');
@@ -561,7 +576,9 @@ function renderTable(el) {
         <button class="act" id="t-shares">Shares manually</button>
       </div>
     </div>
+    <div class="card"><div class="row"><span class="label" style="margin:0">Language</span>${langSwitch()}</div></div>
     <button class="act" style="width:100%;background:transparent" id="t-leave">Leave table</button>`;
+  bindLang();
   if (!started) $('#t-setup').onclick = openSetup;
   $('#t-xfer').onclick = () => openXfer(seat ? 'p:' + seat : 'bank');
   $('#t-shares').onclick = () => openMoveShares();
@@ -635,7 +652,7 @@ const priceStep = (p, d) => { let i = PRICES.indexOf(p); if (i < 0) i = PRICES.f
 
 // ---------- invite ----------
 function openInvite() {
-  const url = location.origin + location.pathname + '?t=' + code;
+  const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '?t=' + code;
   sheet('Invite players', (body, foot) => {
     body.innerHTML = `
       <div class="label" style="text-align:center">Table code</div>
