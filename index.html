@@ -80,7 +80,7 @@ button:disabled { opacity: .35; pointer-events: none; }
 /* company colour cards */
 .co { --co: #333; --co-text: #fff; background: var(--co); color: var(--co-text); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; }
 .co.light { --co-text: #141414; }
-.co-chip { padding: 9px 6px; font-size: 12px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-chip { padding: 6px 5px; font-size: 12px; font-weight: 800; text-align: center; line-height: 1.15; min-height: 38px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .co-chip.sel { outline: 3px solid var(--brass-light); outline-offset: 1px; }
 .co-chip.dim { opacity: .35; }
 .pill { display: inline-block; background: rgba(18,18,18,.82); color: var(--brass-light); border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 700; }
@@ -126,7 +126,8 @@ button:disabled { opacity: .35; pointer-events: none; }
 .chip { padding: 9px 12px; font-size: 13px; background: #252525; border: 1px solid #333; border-radius: 8px; }
 .chip.sel { background: #2e2a22; border-color: var(--brass); color: var(--brass-light); }
 .chip.small { padding: 7px 9px; font-size: 12px; }
-.co-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.co-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.co-grid button { min-width: 0; padding: 0; }
 .stepper { display: flex; align-items: center; gap: 10px; }
 .stepper button { width: 46px; height: 46px; font-size: 22px; background: #262626; border: 1px solid #333; }
 .stepper .val { font-size: 26px; font-weight: 800; min-width: 40px; text-align: center; }
@@ -198,8 +199,35 @@ const COLORS = {
   'Manufacturing':'#846C2E','Northern Port':'#032F4E','Overnight':'#010101','Resourceful':'#C6BDAB',
   'Spacious':'#5B984A','Suburban':'#CB8583','Tunneling':'#948D83','Twin Cities':'#6A91A8'
 };
+// Названия русского издания (4Games): правила, планшеты базы и дополнения.
+const RU = {
+  'Adaptive': 'Адаптек', 'Agricultural': 'Агрокультура', 'Bridging': 'Мостострой',
+  'Eastern Mining': 'Восточная шахта', 'Expansive': 'Экспансия', 'Express': 'Экспресс',
+  'Northern Port': 'Северный порт', 'Overnight': 'Ноктис', 'Resourceful': 'Оборот',
+  'Spacious': 'Резерв', 'Suburban': 'Пригород', 'Tunneling': 'Тоннельстрой',
+  'Circus': 'Цирк', 'Coupling': 'Сцепка', 'Manufacturing': 'Фабрика', 'Twin Cities': 'Побратимы'
+};
+// Корпорации: у каждого планшета два варианта названия (с фото русских планшетов)
+const MAJOR_RU = {
+  'Consortium': ['Консорциум', 'Конгломерат'], 'System': ['Система', 'Синдикат'],
+  'Union': ['Альянс', 'Абсолют'], 'International': ['Планета', 'Партнёрство'],
+  'Federation': ['Содружество', 'Структура'], 'Experiment': ['Испытание', 'Инициатива'],
+  'Authority': ['Авторитет', 'Ассоциация'], 'League': ['Объединение', 'Общество']
+};
+const ruSort = list => [...list].sort((a, b) => (RU[a] || MAJOR_RU[a]?.[0] || a).localeCompare(RU[b] || MAJOR_RU[b]?.[0] || b, 'ru'));
+const varName = (co, v) => (MAJOR_RU[co] && (v === 0 || v === 1)) ? MAJOR_RU[co][v] : null;
+const cName = c => varName(c.name, c.variant) || c.alias || RU[c.name] || c.name;
+const dn = co => { const c = S?.cos?.[co]; return c ? cName(c) : (MAJOR_RU[co] ? MAJOR_RU[co].join(' / ') : (RU[co] || co)); };
 const PRICES = [10,20,30,40,50,60,70,80,90,100,110,120,135,150,165,180,200,220,245,270,300,330,360,400,450,500];
 const START_PRICES = [60,70,80,90,100,110,120,135];
+const PHASES = {
+  yellow: { name: 'Жёлтая',     cap: 90,  bg: '#d9b44a', fg: '#1a1a1a' },
+  green:  { name: 'Зелёная',    cap: 110, bg: '#4f8f5e', fg: '#ffffff' },
+  purple: { name: 'Фиолетовая', cap: 135, bg: '#7d62a8', fg: '#ffffff' },
+  grey:   { name: 'Серая',      cap: 135, bg: '#8a8a8a', fg: '#141414' }
+};
+const PHASE_ORDER = ['yellow', 'green', 'purple', 'grey'];
+const phaseChip = (ph, sel, attr = 'phase', extra = '') => `<button class="chip" data-${attr}="${ph}" style="background:${PHASES[ph].bg};color:${PHASES[ph].fg};border-color:transparent;font-weight:800;${sel ? 'outline:3px solid #fff;outline-offset:1px;' : 'opacity:.55;'}${extra}">${PHASES[ph].name}</button>`;
 const SETUP_MONEY = {
   'Микро':    {2:225, 3:225},
   'Короткая': {2:450, 3:300, 4:275, 5:220},
@@ -229,7 +257,8 @@ const clean = o => JSON.parse(JSON.stringify(o));
 function toast(msg, type = '') {
   const t = document.createElement('div');
   t.className = 'toast ' + type; t.textContent = msg;
-  $('#toasts').appendChild(t);
+  const box = $('#toasts'); box.appendChild(t);
+  while (box.children.length > 2) box.firstChild.remove();
   setTimeout(() => { t.style.transition = 'opacity .2s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 220); }, 2600);
 }
 let confirmCb = null;
@@ -285,21 +314,21 @@ const playerIds = () => Object.keys(raw.players || {}).sort((a, b) => (raw.playe
 const pname = pid => raw.players?.[pid]?.name || '—';
 
 function holderName(h) {
-  if (h === 'treasury') return 'Казна';
-  if (h === 'pool') return 'Пул банка';
+  if (h === 'treasury') return 'У компании';
+  if (h === 'pool') return 'Банк. резерв';
   if (h.startsWith('p:')) return pname(h.slice(2));
   return h;
 }
 function accName(a) {
   if (a === 'bank') return 'Банк';
   if (a.startsWith('p:')) return pname(a.slice(2));
-  if (a.startsWith('c:')) return a.slice(2);
+  if (a.startsWith('c:')) return dn(a.slice(2));
   return a;
 }
 
 // ---------- replay the ledger ----------
 function derive() {
-  const st = { cash: {}, cos: {}, bankOut: 0 };
+  const st = { cash: {}, cos: {}, bankOut: 0, phase: 'yellow' };
   playerIds().forEach(pid => st.cash[pid] = 0);
   const keys = Object.keys(raw.log || {}).sort();
   const co = name => st.cos[name];
@@ -316,7 +345,7 @@ function derive() {
       switch (op.k) {
         case 'xfer': credit(op.from, -op.amt); credit(op.to, op.amt); break;
         case 'launch':
-          st.cos[op.co] = { name: op.co, treasury: 0, price: op.price || null, shares: {}, president: op.president || null, active: true };
+          st.cos[op.co] = { name: op.co, variant: (op.variant === 0 || op.variant === 1) ? op.variant : null, alias: op.alias || null, treasury: 0, price: op.price || null, shares: {}, president: op.president || null, active: true };
           break;
         case 'shares': {
           const c = co(op.co); if (!c) break;
@@ -327,12 +356,13 @@ function derive() {
         case 'price': { const c = co(op.co); if (c) c.price = op.price; break; }
         case 'president': { const c = co(op.co); if (c) c.president = op.pid; break; }
         case 'close': { const c = co(op.co); if (c) { c.active = false; c.shares = {}; } break; }
+        case 'phase': if (PHASES[op.phase]) st.phase = op.phase; break;
       }
     }
   }
   for (const c of Object.values(st.cos)) for (const h of Object.keys(c.shares)) if (!c.shares[h]) delete c.shares[h];
   st.active = Object.values(st.cos).filter(c => c.active).map(c => c.name)
-    .sort((a, b) => (isMinor(a) - isMinor(b)) || a.localeCompare(b));
+    .sort((a, b) => (isMinor(a) - isMinor(b)) || cName(st.cos[a]).localeCompare(cName(st.cos[b]), 'ru'));
   st.worth = pid => {
     let v = 0;
     for (const c of Object.values(st.cos)) if (c.active) v += (c.shares['p:' + pid] || 0) * (c.price || 0);
@@ -412,11 +442,13 @@ function render() {
     <div class="top">
       <span class="dot ${online === true ? 'on' : online === false ? 'off' : ''}" title="${online ? 'онлайн' : 'нет связи'}"></span>
       <div class="top-title">Стол<small>${esc(code)}</small></div>
+      <button class="top-btn" id="phase-btn" style="background:${PHASES[S.phase].bg};color:${PHASES[S.phase].fg};border-color:transparent;font-weight:800">${PHASES[S.phase].name}</button>
       <button class="top-btn" id="invite-btn">Пригласить</button>
     </div>
     <div class="content" id="content"></div>
     <div class="tabs">${TABS.map(([id, ic, t]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}"><span class="ic">${ic}</span>${t}</button>`).join('')}</div>`;
   $('#invite-btn').onclick = openInvite;
+  $('#phase-btn').onclick = openPhase;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; LS.set('rotla_tab', tab); render(); $('.content').scrollTop = 0; });
   ({ me: renderMe, cos: renderCos, table: renderTable, log: renderLog })[tab]($('#content'));
   $('.content').scrollTop = keepScroll;
@@ -456,8 +488,9 @@ function renderMe(el) {
       <div class="big ${cash < 0 ? 'neg' : ''}" style="margin-top:10px">${fmt(cash)}</div>
       <div class="det" style="margin-top:6px">Акции: <span class="money">${fmt(worth)}</span> · Всего: <span class="money">${fmt(cash + worth)}</span></div>
     </div>
+    <button class="act primary" id="a-rev" style="width:100%;margin-bottom:8px;padding:16px;font-size:16px">🚂 Прибыль компании: посчитать и выплатить</button>
     <div class="grid2" style="margin-bottom:12px">
-      <button class="act primary" id="a-buy">Купить акцию</button>
+      <button class="act" id="a-buy">Купить акцию</button>
       <button class="act" id="a-sell">Продать акции</button>
       <button class="act" id="a-xfer">Перевести деньги</button>
       <button class="act brass" id="a-launch">Запустить компанию</button>
@@ -467,13 +500,14 @@ function renderMe(el) {
       ${mine.length ? mine.map(co => {
         const c = S.cos[co], n = c.shares['p:' + seat];
         return `<div class="${coCls(co)}" style="--co:${COLORS[co]};margin-bottom:6px"><div class="holding" data-co="${esc(co)}">
-          <span class="name">${esc(co)}${c.president === seat ? ' ★' : ''}</span>
+          <span class="name">${esc(dn(co))}${c.president === seat ? ' ★' : ''}</span>
           <span class="v">${n} × ${c.price ?? '?'} = ${fmt(n * (c.price || 0))} · ${n * sharePct(co)}%</span></div></div>`;
       }).join('') : '<div class="empty">Пока нет акций</div>'}
     </div>
-    ${presidentOf(seat).length ? `<div class="card"><div class="label">Вы президент</div><div class="co-grid">${presidentOf(seat).map(co => `<button ${coAttrs(co)} data-co="${esc(co)}"><div class="co-chip">${esc(co)}</div></button>`).join('')}</div></div>` : ''}`;
+    ${presidentOf(seat).length ? `<div class="card"><div class="label">Вы президент</div><div class="co-grid">${presidentOf(seat).map(co => `<button ${coAttrs(co)} data-co="${esc(co)}"><div class="co-chip">${esc(dn(co))}</div></button>`).join('')}</div></div>` : ''}`;
   $('#switch-seat').onclick = () => { LS.set('rotla_seat_' + code, null); render(); };
   $('#a-buy').onclick = () => openBuy();
+  $('#a-rev').onclick = () => openRevenuePick();
   $('#a-sell').onclick = () => openSell();
   $('#a-xfer').onclick = () => openXfer('p:' + seat);
   $('#a-launch').onclick = () => openLaunch();
@@ -483,23 +517,24 @@ const presidentOf = pid => S.active.filter(co => S.cos[co].president === pid);
 
 // ---------- tab: companies ----------
 function renderCos(el) {
-  const minors = S.active.filter(isMinor), majors = S.active.filter(c => !isMinor(c));
+  const order = [...S.active].sort((a, b) => (S.cos[b].price || 0) - (S.cos[a].price || 0));
   const card = co => {
     const c = S.cos[co];
     const hs = Object.entries(c.shares).sort((a, b) => b[1] - a[1]).map(([h, n]) => `${esc(holderName(h))} ${n}`).join(' · ');
     return `<div ${coAttrs(co).replace('class="co', 'class="co co-card')} data-co="${esc(co)}">
-      <div class="row"><span class="name">${esc(co)}</span><span><span class="pill">цена ${c.price ?? '—'}</span> <span class="pill">казна ${fmt(c.treasury)}</span></span></div>
+      <div class="row"><span class="name">${esc(dn(co))}</span><span><span class="pill">цена ${c.price ?? '—'}</span> <span class="pill">баланс ${fmt(c.treasury)}</span></span></div>
       <div class="sub">${c.president ? '★ ' + esc(pname(c.president)) + ' · ' : ''}${hs || 'нет акций'}</div></div>`;
   };
   el.innerHTML = `
+    <button class="act primary" id="c-rev" style="width:100%;margin-bottom:8px;padding:15px;font-size:15px">🚂 Прибыль компании: посчитать и выплатить</button>
     <div class="grid2" style="margin-bottom:12px">
       <button class="act brass" id="c-launch">Запустить компанию</button>
       <button class="act" id="c-merge">Слияние → корпорация</button>
     </div>
-    ${majors.length ? `<div class="label">Корпорации</div>${majors.map(card).join('')}` : ''}
-    <div class="label" style="${majors.length ? 'margin-top:14px' : ''}">Компании</div>
-    ${minors.length ? minors.map(card).join('') : '<div class="empty">Ещё ни одна компания не запущена</div>'}`;
+    <div class="label">Порядок хода — по убыванию цены акции</div>
+    ${order.length ? order.map(card).join('') : '<div class="empty">Ещё ни одна компания не запущена</div>'}`;
   $('#c-launch').onclick = () => openLaunch();
+  $('#c-rev').onclick = () => openRevenuePick();
   $('#c-merge').onclick = () => openMerge();
   el.querySelectorAll('[data-co]').forEach(b => b.onclick = () => openCompany(b.dataset.co));
 }
@@ -585,14 +620,17 @@ function closeSheet(now = false) {
 
 // reusable pickers ----------------------------------------------------
 const coPicker = (list, sel, attr = 'pick-co', dimFn = null) => list.length
-  ? `<div class="co-grid">${list.map(co => `<button ${coAttrs(co)} data-${attr}="${esc(co)}"><div class="co-chip ${sel === co ? 'sel' : ''} ${dimFn && dimFn(co) ? 'dim' : ''}">${esc(co)}</div></button>`).join('')}</div>`
+  ? `<div class="co-grid">${list.map(co => `<button ${coAttrs(co)} data-${attr}="${esc(co)}"><div class="co-chip ${sel === co ? 'sel' : ''} ${dimFn && dimFn(co) ? 'dim' : ''}">${esc(dn(co))}</div></button>`).join('')}</div>`
   : '<div class="empty">Нет подходящих компаний</div>';
+const majorPicker = (list, selKey, selAlias, attr) => list.length
+  ? `<div class="co-grid">${list.flatMap(co => (MAJOR_RU[co] || [co]).map((al, i) => `<button ${coAttrs(co)} data-${attr}="${esc(co + '|' + i)}"><div class="co-chip ${selKey === co && selAlias === i ? 'sel' : ''}">${esc(al)}</div></button>`)).join('')}</div>`
+  : '<div class="empty">Свободных корпораций нет</div>';
 const playerPicker = (sel, attr = 'pick-p', ids = playerIds()) =>
   `<div class="chips">${ids.map(p => `<button class="chip ${sel === p ? 'sel' : ''}" data-${attr}="${p}">${esc(pname(p))}</button>`).join('')}</div>`;
 const accPicker = (sel, attr, opts = {}) => {
   const accs = [...playerIds().map(p => 'p:' + p), ...S.active.map(c => 'c:' + c), 'bank'].filter(a => !(opts.exclude || []).includes(a));
   return `<div class="chips">${accs.map(a => {
-    if (a.startsWith('c:')) { const co = a.slice(2); return `<button class="chip ${coCls(co)} ${sel === a ? 'sel' : ''}" style="--co:${COLORS[co]};background:var(--co);color:var(--co-text);${sel === a ? 'outline:3px solid var(--brass-light);' : ''}" data-${attr}="${esc(a)}">${esc(co)}</button>`; }
+    if (a.startsWith('c:')) { const co = a.slice(2); return `<button class="chip ${coCls(co)} ${sel === a ? 'sel' : ''}" style="--co:${COLORS[co]};background:var(--co);color:var(--co-text);${sel === a ? 'outline:3px solid var(--brass-light);' : ''}" data-${attr}="${esc(a)}">${esc(dn(co))}</button>`; }
     return `<button class="chip ${sel === a ? 'sel' : ''}" data-${attr}="${esc(a)}">${esc(accName(a))}</button>`;
   }).join('')}</div>`;
 };
@@ -660,45 +698,68 @@ function openSetup() {
   });
 }
 
+// ---------- phase ----------
+function setPhase(ph) {
+  record(`Фаза: ${PHASES[S.phase].name} → ${PHASES[ph].name}`, [{ k: 'phase', phase: ph }]);
+  toast('Фаза: ' + PHASES[ph].name, 'ok');
+}
+function openPhase() {
+  sheet('Фаза игры', (body, foot) => {
+    body.innerHTML = `
+      <div class="hint">Фаза общая для всего стола. Меняйте её, когда в игре меняется фаза (по поездам). От фазы зависит потолок начальной цены при запуске компании.</div>
+      ${PHASE_ORDER.map(ph => `<button data-ph="${ph}" style="background:${PHASES[ph].bg};color:${PHASES[ph].fg};padding:18px;font-size:18px;font-weight:800;border-radius:12px;${ph === S.phase ? 'outline:3px solid #fff;outline-offset:2px' : 'opacity:.6'}">
+        ${PHASES[ph].name}<div style="font-size:12px;font-weight:600;margin-top:4px;opacity:.85">начальная цена до ${PHASES[ph].cap}${ph === S.phase ? ' · сейчас' : ''}</div></button>`).join('')}`;
+    foot.style.display = 'none';
+    bind(body, 'ph', ph => { if (ph !== S.phase) setPhase(ph); closeSheet(); });
+  });
+}
+
 // ---------- launch ----------
 function openLaunch(preCo) {
   if (!needSeat()) return;
   let showMajors = false;
-  let co = preCo || null, pres = mySeat(), bid = 120, price = null;
+  let co = preCo || null, variant = null, pres = mySeat(), bid = 120, price = null;
   const draw = sheet('Запуск компании', (body, foot) => {
-    const avail = (showMajors ? MAJORS : MINORS).filter(c => !S.cos[c]?.active);
-    const sugg = [...START_PRICES].reverse().find(p => p <= Math.floor(bid / 2)) || 60;
+    const nm = co ? (varName(co, variant) || dn(co)) : '';
+    const avail = ruSort(showMajors ? MAJORS : MINORS).filter(c => !S.cos[c]?.active);
+    const cap = PHASES[S.phase].cap;
+    const allowed = START_PRICES.filter(p => p <= cap);
+    const sugg = [...allowed].reverse().find(p => p <= Math.floor(bid / 2)) || allowed[0];
+    if (price && price > cap) price = null;
     const pr = price ?? sugg;
     body.innerHTML = `
-      <div><div class="row" style="margin-bottom:7px"><div class="field-label" style="margin:0">${showMajors ? 'Корпорация' : 'Компания'}</div><button class="chip small" id="l-toggle">${showMajors ? 'Показать компании' : 'Показать корпорации'}</button></div>${coPicker(avail, co)}</div>
+      <div><div class="row" style="margin-bottom:7px"><div class="field-label" style="margin:0">${showMajors ? 'Корпорация' : 'Компания'}</div><button class="chip small" id="l-toggle">${showMajors ? 'Показать компании' : 'Показать корпорации'}</button></div>${showMajors ? majorPicker(avail, co, variant, 'pick-mj') : coPicker(avail, co)}</div>
       <div><div class="field-label">Президент (победитель аукциона)</div>${playerPicker(pres)}</div>
       <div><div class="field-label">Выигравшая ставка</div>
         <div class="row"><button class="chip" data-bid="-5">−5</button><input class="inp" id="l-bid" inputmode="numeric" value="${bid}" style="text-align:center"><button class="chip" data-bid="5">+5</button></div></div>
-      <div><div class="field-label">Начальная цена акции</div><div class="chips">${START_PRICES.map(p => `<button class="chip ${p === pr ? 'sel' : ''}" data-price="${p}">${p}</button>`).join('')}</div>
-        <div class="det" style="margin-top:6px">Половина ставки (${Math.floor(bid / 2)}), округлённая вниз до значения шкалы. Предел по фазе: жёлтая — до 90, зелёная — до 110, фиолетовая и серая — до 135.</div></div>
-      <div class="hint">Ставка уходит в казну ${co ? esc(co) : 'компании'}. Президент получает президентский сертификат (2 акции, ${co ? 2 * sharePct(co) : 40}%), остальные ${co ? totalShares(co) - 2 : 3} акции лежат в казне.</div>`;
+      <div><div class="field-label">Фаза</div><div class="chips">${PHASE_ORDER.map(ph => phaseChip(ph, ph === S.phase, 'lphase')).join('')}</div></div>
+      <div><div class="field-label">Начальная цена акции</div><div class="chips">${allowed.map(p => `<button class="chip ${p === pr ? 'sel' : ''}" data-price="${p}">${p}</button>`).join('')}</div></div>
+      <div class="hint">Ставка уходит на баланс ${co ? esc(nm) : 'компании'}. Президент получает президентский сертификат (2 акции, ${co ? 2 * sharePct(co) : 40}%), остальные ${co ? totalShares(co) - 2 : 3} акции остаются у компании.</div>`;
     foot.className = 'sheet-foot';
-    foot.innerHTML = `<button class="btn-main" id="l-go">Запустить${co ? ' ' + esc(co) : ''}</button>`;
-    $('#l-toggle').onclick = () => { showMajors = !showMajors; co = null; draw(); };
-    bind(body, 'pick-co', c => { co = c; draw(); });
+    foot.innerHTML = `<button class="btn-main" id="l-go">Запустить${co ? ' ' + esc(nm) : ''}</button>`;
+    $('#l-toggle').onclick = () => { showMajors = !showMajors; co = null; variant = null; draw(); };
+    bind(body, 'pick-co', c => { co = c; variant = null; draw(); });
+    bind(body, 'pick-mj', v => { const [k, i] = v.split('|'); co = k; variant = +i; draw(); });
     bind(body, 'pick-p', p => { pres = p; draw(); });
     bind(body, 'bid', d => { bid = Math.max(0, bid + +d); price = null; draw(); });
     bind(body, 'price', p => { price = +p; draw(); });
+    bind(body, 'lphase', ph => { if (ph !== S.phase) setPhase(ph); });
     $('#l-bid').onchange = e => { bid = parseInt(e.target.value) || 0; price = null; draw(); };
     $('#l-go').onclick = () => {
       if (!co) return toast('Выберите компанию', 'warn');
       if (!pres) return toast('Выберите президента', 'warn');
       const tot = totalShares(co);
-      record(`${pname(pres)} запустил(а) ${co}: ставка ${bid} в казну, цена ${pr}`, [
-        { k: 'launch', co, price: pr, president: pres },
+      record(`${pname(pres)} запустил(а) ${nm}: ставка ${bid} на баланс, цена ${pr}`, [
+        { k: 'launch', co, variant: variant ?? '', price: pr, president: pres },
         { k: 'shares', co, from: 'none', to: 'treasury', n: tot },
         { k: 'shares', co, from: 'treasury', to: 'p:' + pres, n: 2 },
         { k: 'xfer', from: 'p:' + pres, to: 'c:' + co, amt: bid }
       ]);
       if ((S.cash[pres] || 0) < bid) toast('Внимание: у игрока не хватает денег', 'warn');
-      closeSheet(); toast(co + ' запущена', 'ok');
+      closeSheet(); toast(nm + ' запущена', 'ok');
     };
   });
+  openSheetRefresh = draw;
 }
 
 // ---------- buy ----------
@@ -718,9 +779,9 @@ function openBuy(preCo) {
       <div><div class="field-label">Компания</div>${coPicker(S.active, co, 'pick-co', x => !((S.cos[x].shares.treasury || 0) + (S.cos[x].shares.pool || 0)))}</div>
       ${c ? `
       <div><div class="field-label">Откуда</div><div class="chips">
-        <button class="chip ${src === 'treasury' ? 'sel' : ''}" data-src="treasury" ${inT ? '' : 'disabled'}>Из казны (${inT})</button>
-        <button class="chip ${src === 'pool' ? 'sel' : ''}" data-src="pool" ${inP ? '' : 'disabled'}>Из пула банка (${inP})</button></div>
-        <div class="det" style="margin-top:6px">${src === 'pool' ? 'Деньги уходят в банк.' : 'Деньги уходят в казну компании.'}</div></div>
+        <button class="chip ${src === 'treasury' ? 'sel' : ''}" data-src="treasury" ${inT ? '' : 'disabled'}>У компании (${inT})</button>
+        <button class="chip ${src === 'pool' ? 'sel' : ''}" data-src="pool" ${inP ? '' : 'disabled'}>Из банк. резерва (${inP})</button></div>
+        <div class="det" style="margin-top:6px">${src === 'pool' ? 'Деньги уходят в банк.' : 'Деньги уходят на баланс компании.'}</div></div>
       <div class="row"><div><div class="field-label">Сколько акций</div>${stepper('n', n)}</div>
         <div style="width:130px"><div class="field-label">Цена</div><input class="inp" id="b-price" inputmode="numeric" value="${price}"></div></div>
       <div><div class="field-label">Покупатель</div>${playerPicker(buyer)}</div>
@@ -736,7 +797,7 @@ function openBuy(preCo) {
     $('#b-go').onclick = () => {
       if (!c || !avail) return;
       const pay = n * (customPrice ?? c.price ?? 0);
-      record(`${pname(buyer)} купил(а) ${n} ${n === 1 ? 'акцию' : 'акции'} ${co} ${src === 'pool' ? 'из пула' : 'из казны'} за ${pay}`, [
+      record(`${pname(buyer)} купил(а) ${n} ${n === 1 ? 'акцию' : 'акции'} ${dn(co)} ${src === 'pool' ? 'из банк. резерва' : 'у компании'} за ${pay}`, [
         { k: 'shares', co, from: src, to: 'p:' + buyer, n },
         { k: 'xfer', from: 'p:' + buyer, to: src === 'pool' ? 'bank' : 'c:' + co, amt: pay }
       ]);
@@ -764,8 +825,8 @@ function openSell(preCo) {
       ${c ? `
       <div class="row"><div><div class="field-label">Сколько (есть ${have})</div>${stepper('n', n)}</div>
         <div style="width:130px"><div class="field-label">Цена</div><input class="inp" id="s-price" inputmode="numeric" value="${price}"></div></div>
-      ${poolAfter * 2 > totalShares(co) ? `<div class="hint warn">В пуле банка не может быть больше 50% акций: станет ${poolAfter} из ${totalShares(co)}.</div>` : ''}
-      ${c.president === seller ? `<div class="hint">Вы президент ${esc(co)}. Если президентство переходит к другому игроку, отметьте это на экране компании.</div>` : ''}
+      ${poolAfter * 2 > totalShares(co) ? `<div class="hint warn">В банковском резерве не может быть больше 50% акций: станет ${poolAfter} из ${totalShares(co)}.</div>` : ''}
+      ${c.president === seller ? `<div class="hint">Вы президент ${esc(dn(co))}. Если президентство переходит к другому игроку, отметьте это на экране компании.</div>` : ''}
       <div class="total-line"><span class="muted">Получить из банка</span><span class="money">${fmt(n * price)}</span></div>` : ''}`;
     foot.className = 'sheet-foot';
     foot.innerHTML = `<button class="btn-main" id="s-go" ${c ? '' : 'disabled'}>Продать</button>`;
@@ -776,7 +837,7 @@ function openSell(preCo) {
     $('#s-go').onclick = () => {
       if (!c) return;
       const get = n * (customPrice ?? c.price ?? 0);
-      record(`${pname(seller)} продал(а) ${n} ${n === 1 ? 'акцию' : 'акции'} ${co} за ${get}`, [
+      record(`${pname(seller)} продал(а) ${n} ${n === 1 ? 'акцию' : 'акции'} ${dn(co)} за ${get}`, [
         { k: 'shares', co, from: 'p:' + seller, to: 'pool', n },
         { k: 'xfer', from: 'bank', to: 'p:' + seller, amt: get }
       ]);
@@ -837,7 +898,7 @@ function openMoveShares(preCo) {
     bind(body, 'ht', h => { to = h; draw(); });
     bind(body, 'step', (_, b) => { n = Math.max(1, Math.min(max, n + +b.dataset.d)); draw(); });
     $('#m-go').onclick = () => {
-      record(`${co}: ${n} акц. ${holderName(from)} → ${holderName(to)} (вручную)`, [{ k: 'shares', co, from, to, n }]);
+      record(`${dn(co)}: ${n} акц. ${holderName(from)} → ${holderName(to)} (вручную)`, [{ k: 'shares', co, from, to, n }]);
       closeSheet(); toast('Готово', 'ok');
     };
   });
@@ -845,23 +906,25 @@ function openMoveShares(preCo) {
 
 // ---------- company screen ----------
 function openCompany(co) {
-  const draw = sheet(co, (body, foot) => {
+  const draw = sheet(dn(co), (body, foot) => {
     const c = S.cos[co];
     if (!c || !c.active) { body.innerHTML = '<div class="empty">Компания закрыта</div>'; foot.innerHTML = ''; return; }
     const hs = Object.entries(c.shares).sort((a, b) => b[1] - a[1]);
     body.innerHTML = `
       <div class="${coCls(co)}" style="--co:${COLORS[co]};padding:14px;border-radius:12px">
-        <div class="row"><span style="font-weight:800;font-size:18px">${esc(co)}</span><span style="font-size:12px;opacity:.85">${isMinor(co) ? 'компания · 5 акций по 20%' : 'корпорация · 10 акций по 10%'}</span></div>
+        <div class="row"><span style="font-weight:800;font-size:18px">${esc(dn(co))}</span><span style="font-size:12px;opacity:.85">${isMinor(co) ? 'компания · 5 акций по 20%' : 'корпорация · 10 акций по 10%'}</span></div>
         <div class="grid2" style="margin-top:12px">
           <div><div style="font-size:11px;opacity:.8">ЦЕНА АКЦИИ</div><div style="font-size:26px;font-weight:800">${c.price ?? '—'}</div></div>
-          <div><div style="font-size:11px;opacity:.8">КАЗНА</div><div style="font-size:26px;font-weight:800">${fmt(c.treasury)}</div></div>
+          <div><div style="font-size:11px;opacity:.8">БАЛАНС</div><div style="font-size:26px;font-weight:800">${fmt(c.treasury)}</div></div>
         </div>
       </div>
       <div class="grid2">
-        <button class="act primary" id="co-rev">Доход: выплата / удержание</button>
+        <button class="act primary" id="co-rev">Прибыль: выплатить / удержать</button>
         <button class="act" id="co-spend">Расход / поезд</button>
         <button class="act" id="co-price">Изменить цену</button>
         <button class="act" id="co-buy">Купить акцию</button>
+        <button class="act" id="co-issue" ${(c.shares.treasury || 0) ? '' : 'disabled'}>Выпустить акцию</button>
+        <button class="act" id="co-buyback" ${(c.shares.pool || 0) ? '' : 'disabled'}>Выкупить акцию</button>
       </div>
       <div class="card" style="margin:0">
         <div class="label">Акционеры</div>
@@ -879,46 +942,88 @@ function openCompany(co) {
     $('#co-price').onclick = () => openPrice(co);
     $('#co-buy').onclick = () => openBuy(co);
     $('#co-move').onclick = () => openMoveShares(co);
-    bind(body, 'pres', p => confirmBox(`Сделать ${pname(p)} президентом ${co}?`, () => record(`${pname(p)} — новый президент ${co}`, [{ k: 'president', co, pid: p }])));
-    $('#co-close').onclick = () => confirmBox(`Закрыть ${co}? Акции исчезнут, казна (${c.treasury}) уйдёт в банк. Это можно отменить в журнале.`, () => {
+    $('#co-issue').onclick = () => {
+      const pr = c.price || 0;
+      if (((c.shares.pool || 0) + 1) * 2 > totalShares(co)) return toast('В банковском резерве не может быть больше 50% акций', 'warn');
+      confirmBox(`${dn(co)} выпускает 1 акцию в банковский резерв и получает ${pr}?`, () =>
+        record(`${dn(co)} выпустила 1 акцию, получила ${pr}`, [{ k: 'shares', co, from: 'treasury', to: 'pool', n: 1 }, { k: 'xfer', from: 'bank', to: 'c:' + co, amt: pr }]));
+    };
+    $('#co-buyback').onclick = () => {
+      const pr = c.price || 0;
+      if (c.treasury < pr) toast('Внимание: на балансе не хватает денег', 'warn');
+      confirmBox(`${dn(co)} выкупает 1 акцию из банковского резерва за ${pr}?`, () =>
+        record(`${dn(co)} выкупила 1 акцию за ${pr}`, [{ k: 'shares', co, from: 'pool', to: 'treasury', n: 1 }, { k: 'xfer', from: 'c:' + co, to: 'bank', amt: pr }]));
+    };
+    bind(body, 'pres', p => confirmBox(`Сделать ${pname(p)} президентом ${dn(co)}?`, () => record(`${pname(p)} — новый президент ${dn(co)}`, [{ k: 'president', co, pid: p }])));
+    $('#co-close').onclick = () => confirmBox(`Закрыть ${dn(co)}? Акции исчезнут, баланс (${c.treasury}) уйдёт в банк. Это можно отменить в журнале.`, () => {
       const ops = [];
       if (c.treasury) ops.push({ k: 'xfer', from: 'c:' + co, to: 'bank', amt: c.treasury });
       ops.push({ k: 'close', co });
-      record(`${co} закрыта`, ops); closeSheet();
+      record(`${dn(co)} закрыта`, ops); closeSheet();
     });
   });
   openSheetRefresh = draw;
 }
 
 // ---------- price ----------
-function openPrice(co, note) {
-  const draw = sheet('Цена: ' + co, (body, foot) => {
+function openPrice(co) {
+  const draw = sheet('Цена: ' + dn(co), (body, foot) => {
     const c = S.cos[co]; const cur = c?.price;
     body.innerHTML = `
-      ${note ? `<div class="hint">${note}</div>` : ''}
       <div class="row"><span class="muted">Сейчас</span><span class="money" style="font-size:28px">${cur ?? '—'}</span></div>
       <div class="grid3">${cur ? `<button class="act" data-np="${priceStep(cur, -1)}">−1 → ${priceStep(cur, -1)}</button><button class="act" data-np="${priceStep(cur, 1)}">+1 → ${priceStep(cur, 1)}</button><button class="act" data-np="${priceStep(cur, 2)}">+2 → ${priceStep(cur, 2)}</button>` : ''}</div>
-      <div class="det">±1 — соседнее значение шкалы. Если по правилам нужно сдвинуть маркер вниз в столбце, цена не меняется: просто закройте этот экран.</div>
       <div><div class="field-label">Или выберите</div><div class="chips">${PRICES.map(p => `<button class="chip small ${p === cur ? 'sel' : ''}" data-np="${p}">${p}</button>`).join('')}</div></div>`;
     foot.className = 'sheet-foot';
     foot.innerHTML = `<button class="act" id="p-keep">Оставить ${cur ?? ''}</button>`;
-    bind(body, 'np', p => { p = +p; if (p !== cur) record(`${co}: цена ${cur ?? '—'} → ${p}`, [{ k: 'price', co, price: p }]); closeSheet(); });
+    bind(body, 'np', p => { p = +p; if (p !== cur) record(`${dn(co)}: цена ${cur ?? '—'} → ${p}`, [{ k: 'price', co, price: p }]); closeSheet(); });
     $('#p-keep').onclick = closeSheet;
   });
 }
 
 // ---------- revenue / dividends ----------
+// pick a company for revenue (or calculate without recording)
+function openRevenuePick() {
+  sheet('Прибыль компании', (body, foot) => {
+    const seat = mySeat();
+    const list = [...S.active].sort((x, y) => (S.cos[y].price || 0) - (S.cos[x].price || 0));
+    body.innerHTML = `
+      ${list.length ? `<div><div class="field-label">Какая компания едет</div>${coPicker(list, null)}
+        <div class="det" style="margin-top:6px">В порядке хода. Посчитаете маршруты, затем «Выплатить» или «Удержать» — деньги сами разойдутся акционерам.</div></div>`
+      : `<div class="hint">Пока ни одна компания не запущена, поэтому выплачивать некому. Запустите компанию на вкладке «Я» или «Компании», либо просто посчитайте доход без записи.</div>`}
+      <button class="act" id="rp-free" style="padding:15px">🧮 Просто посчитать (без записи)</button>`;
+    foot.style.display = 'none';
+    bind(body, 'pick-co', c => openRevenue(c));
+    body.querySelector('#rp-free').onclick = () => openRevenue(null);
+  });
+}
+
 function openRevenue(co) {
   let trains = [], cur = [], manual = null;
-  const draw = sheet('Доход ' + co, (body, foot) => {
-    const c = S.cos[co];
+  let mode = LS.get('rotla_divmode', 'minor');
+  const draw = sheet(co ? 'Прибыль: ' + dn(co) : 'Расчёт прибыли', (body, foot) => {
+    const c = co ? S.cos[co] : null;
     const sum = a => a.reduce((x, y) => x + y, 0);
     const rev = manual ?? (sum(trains.map(sum)) + sum(cur));
-    const pct = sharePct(co);
-    const pays = Object.entries(c.shares).filter(([h]) => h !== 'pool').map(([h, n]) => ({ h, n, amt: Math.round(rev * n * pct / 100) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
-    const pool = c.shares.pool || 0;
-    const perShare = Math.round(rev * pct / 100);
     const KEYS = [[10,'y'],[20,'y'],[30,'y'],[40,'g'],[50,'g'],[60,'g'],[70,'p'],[80,'p'],[90,'p'],[100,'s'],[110,'s'],[120,'s']];
+    let payBlock;
+    let pays = [], perShare = 0;
+    if (c) {
+      const pct = sharePct(co);
+      pays = Object.entries(c.shares).filter(([h]) => h !== 'pool').map(([h, n]) => ({ h, n, amt: Math.round(rev * n * pct / 100) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+      const pool = c.shares.pool || 0;
+      perShare = Math.round(rev * pct / 100);
+      payBlock = `<div class="card" style="margin:0">
+        <div class="label">При выплате (${pct}% за акцию = ${perShare})</div>
+        ${pays.map(p => `<div class="pay-row"><span>${esc(holderName(p.h))} <span class="muted">× ${p.n}</span></span><span class="money">${fmt(p.amt)}</span></div>`).join('')}
+        ${pool ? `<div class="pay-row"><span class="muted">Банк. резерв × ${pool}</span><span class="muted">не получает</span></div>` : ''}
+      </div>`;
+    } else {
+      const percents = mode === 'minor' ? [20, 40, 60] : [10, 20, 30, 40, 50, 60];
+      payBlock = `<div class="card" style="margin:0">
+        <div class="chips" style="margin-bottom:10px"><button class="chip ${mode === 'minor' ? 'sel' : ''}" data-mode="minor">Компании</button><button class="chip ${mode === 'major' ? 'sel' : ''}" data-mode="major">Корпорации</button></div>
+        ${percents.map(p => `<div class="pay-row" style="${p % 20 === 0 ? '' : 'opacity:.6'}"><span>${p}%</span><span class="money">${fmt(Math.round(rev * p / 100))}</span></div>`).join('')}
+      </div>`;
+    }
     body.innerHTML = `
       <div><div class="field-label">Маршруты поездов</div>
         <div class="trains">${trains.map((t, i) => `<span class="train">Поезд ${i + 1}: <b>${sum(t)}</b></span>`).join('')}${cur.length ? `<span class="train cur">${cur.join('+')} = <b>${sum(cur)}</b></span>` : (trains.length ? '' : '<span class="muted" style="font-size:12px">Набирайте города, как в калькуляторе</span>')}</div></div>
@@ -927,15 +1032,21 @@ function openRevenue(co) {
         <button class="k-s" data-act="undo" style="grid-column:span 2;font-size:14px">◀ Отменить</button>
         <button class="k-s" data-act="next" style="grid-column:span 2;font-size:14px;background:#1a2530">Следующий поезд ▶</button>
       </div>
-      <div class="row"><div class="field-label" style="margin:0">Итого доход</div><input class="inp" id="r-total" inputmode="numeric" value="${rev || ''}" placeholder="0" style="width:140px;text-align:right;font-size:22px;font-weight:800;color:var(--brass-light)"></div>
-      <div class="card" style="margin:0">
-        <div class="label">При выплате (${pct}% за акцию = ${perShare})</div>
-        ${pays.map(p => `<div class="pay-row"><span>${esc(holderName(p.h))} <span class="muted">× ${p.n}</span></span><span class="money">${fmt(p.amt)}</span></div>`).join('')}
-        ${pool ? `<div class="pay-row"><span class="muted">Пул банка × ${pool}</span><span class="muted">не получает</span></div>` : ''}
-      </div>
-      <div class="hint"><b>Цена акции после выплаты:</b> меньше цены — маркер вниз в столбце; не меньше цены (но меньше 2×) — +1; 2× и больше — +2. <b>Удержание:</b> весь доход в казну, цена −1.</div>`;
-    foot.className = 'sheet-foot two'; foot.style.display = '';
-    foot.innerHTML = `<button class="btn-hold" id="r-hold" ${rev > 0 ? '' : 'disabled'}>Удержать ${rev > 0 ? fmt(rev) : ''}</button><button class="btn-pay" id="r-pay" ${rev > 0 ? '' : 'disabled'}>Выплатить</button>`;
+      <div class="row"><div class="field-label" style="margin:0">Итого прибыль</div><input class="inp" id="r-total" inputmode="numeric" value="${rev || ''}" placeholder="0" style="width:140px;text-align:right;font-size:22px;font-weight:800;color:var(--brass-light)"></div>
+      ${payBlock}`;
+    foot.style.display = '';
+    if (c) {
+      foot.className = 'sheet-foot two';
+      const pr = c.price;
+      const prPay = pr ? (rev >= 2 * pr ? priceStep(pr, 2) : rev >= pr ? priceStep(pr, 1) : pr) : null;
+      const prHold = pr ? priceStep(pr, -1) : null;
+      const lbl = np => pr ? `<div style="font-size:12px;font-weight:600;opacity:.85;margin-top:3px">цена ${pr} → ${np}</div>` : '';
+      foot.innerHTML = `<button class="btn-hold" id="r-hold" ${rev > 0 ? '' : 'disabled'}>Удержать ${rev > 0 ? fmt(rev) : ''}${rev > 0 ? lbl(prHold) : ''}</button><button class="btn-pay" id="r-pay" ${rev > 0 ? '' : 'disabled'}>Выплатить${rev > 0 ? lbl(prPay) : ''}</button>`;
+      foot.dataset.prPay = prPay ?? ''; foot.dataset.prHold = prHold ?? '';
+    } else {
+      foot.className = 'sheet-foot';
+      foot.innerHTML = `<button class="act" id="r-reset">Новый расчёт</button>`;
+    }
     bind(body, 'add', v => { manual = null; cur.push(+v); draw(); });
     bind(body, 'act', a => {
       manual = null;
@@ -943,18 +1054,26 @@ function openRevenue(co) {
       if (a === 'next') { if (cur.length) { trains.push(cur); cur = []; } else toast('Маршрут пуст', 'warn'); }
       draw();
     });
-    $('#r-total').onchange = e => { manual = parseInt(e.target.value) || 0; draw(); };
-    $('#r-pay').onclick = () => {
+    bind(body, 'mode', m => { mode = m; LS.set('rotla_divmode', m); draw(); });
+    body.querySelector('#r-total').onchange = e => { manual = parseInt(e.target.value) || 0; draw(); };
+    if (!c) {
+      foot.querySelector('#r-reset').onclick = () => { trains = []; cur = []; manual = null; draw(); };
+      return;
+    }
+    foot.querySelector('#r-pay').onclick = () => {
       const ops = pays.map(p => ({ k: 'xfer', from: 'bank', to: p.h === 'treasury' ? 'c:' + co : p.h, amt: p.amt })).filter(o => o.amt > 0);
       const parts = pays.map(p => `${holderName(p.h)} ${p.amt}`).join(', ');
-      record(`${co}: доход ${rev}, выплата — ${parts}`, ops);
-      const pr = c.price;
-      const hint = pr ? `Выплачено <b>${rev}</b> при цене акции <b>${pr}</b>. ${rev >= 2 * pr ? 'Это 2× цены и больше — по памятке <b>+2</b>.' : rev >= pr ? 'Это не меньше цены (но меньше 2×) — по памятке <b>+1</b>.' : 'Это меньше цены — маркер вниз в столбце, цена не меняется.'} Сверьтесь с планшетом.` : '';
-      openPrice(co, hint);
+      const pr = c.price, np = +foot.dataset.prPay || pr;
+      if (pr && np !== pr) ops.push({ k: 'price', co, price: np });
+      record(`${dn(co)}: прибыль ${rev}, выплата — ${parts}${pr ? `; цена ${pr} → ${np}` : ''}`, ops);
+      closeSheet(); toast(pr ? `Выплачено · цена ${pr} → ${np}` : 'Выплачено', 'ok');
     };
-    $('#r-hold').onclick = () => {
-      record(`${co}: доход ${rev} удержан в казне`, [{ k: 'xfer', from: 'bank', to: 'c:' + co, amt: rev }]);
-      openPrice(co, `Доход удержан — по правилам цена <b>−1</b>.`);
+    foot.querySelector('#r-hold').onclick = () => {
+      const pr = c.price, np = +foot.dataset.prHold || pr;
+      const ops = [{ k: 'xfer', from: 'bank', to: 'c:' + co, amt: rev }];
+      if (pr && np !== pr) ops.push({ k: 'price', co, price: np });
+      record(`${dn(co)}: прибыль ${rev} удержана на балансе${pr ? `; цена ${pr} → ${np}` : ''}`, ops);
+      closeSheet(); toast(pr ? `Удержано · цена ${pr} → ${np}` : 'Удержано', 'ok');
     };
   });
 }
@@ -962,10 +1081,11 @@ function openRevenue(co) {
 // ---------- merge ----------
 function openMerge() {
   if (!needSeat()) return;
-  let a = null, b = null, corp = null, pres = null, price = null;
+  let a = null, b = null, corp = null, corpVar = null, pres = null, price = null;
   const draw = sheet('Слияние', (body, foot) => {
+    const cn = corp ? (varName(corp, corpVar) || dn(corp)) : '';
     const minors = S.active.filter(isMinor);
-    const freeMajors = MAJORS.filter(c => !S.cos[c]?.active);
+    const freeMajors = ruSort(MAJORS).filter(c => !S.cos[c]?.active);
     const A = a && S.cos[a], B = b && S.cos[b];
     const combined = {};
     [A, B].forEach(x => x && Object.entries(x.shares).forEach(([h, n]) => combined[h] = (combined[h] || 0) + n));
@@ -976,32 +1096,32 @@ function openMerge() {
     const avgOnTrack = avg !== null ? ([...PRICES].reverse().find(p => p <= avg) || PRICES[0]) : null;
     const pr = price ?? avgOnTrack;
     body.innerHTML = `
-      <div class="hint">Две компании сливаются в корпорацию. Каждая акция компании меняется на одну акцию корпорации, казны складываются, сами компании закрываются.</div>
+      <div class="hint">Две компании сливаются в корпорацию. Каждая акция компании меняется на одну акцию корпорации, балансы складываются, компании закрываются.</div>
+      ${S.phase === 'yellow' ? `<div class="hint warn">Сейчас жёлтая фаза, а слияния разрешены с зелёной. Если фаза уже сменилась, переключите её в шапке.</div>` : ''}
       <div><div class="field-label">Первая компания</div>${coPicker(minors.filter(x => x !== b), a, 'ma')}</div>
       <div><div class="field-label">Вторая компания</div>${coPicker(minors.filter(x => x !== a), b, 'mb')}</div>
-      <div><div class="field-label">Корпорация</div>${coPicker(freeMajors, corp, 'mc')}</div>
+      <div><div class="field-label">Корпорация</div>${majorPicker(freeMajors, corp, corpVar, 'mc')}</div>
       ${A && B ? `
       <div><div class="field-label">Президент корпорации</div>${playerPicker(pres, 'pick-p', cands)}</div>
-      <div><div class="field-label">Цена акции корпорации</div><div class="chips">${PRICES.filter(p => p >= 40 && p <= 300).map(p => `<button class="chip small ${p === pr ? 'sel' : ''}" data-price="${p}">${p}</button>`).join('')}</div>
-        <div class="det" style="margin-top:6px">Средняя цена компаний: (${A.price ?? 0} + ${B.price ?? 0}) / 2 = ${avg}${avg !== avgOnTrack ? `, вниз до значения шкалы — ${avgOnTrack}` : ''}. Если на планшете вышло иначе, выберите вручную.</div></div>
-      <div class="card" style="margin:0"><div class="label">Получится${corp ? ' в ' + esc(corp) : ''}</div>
+      <div><div class="field-label">Цена акции корпорации</div><div class="chips">${PRICES.filter(p => p >= 40 && p <= 300).map(p => `<button class="chip small ${p === pr ? 'sel' : ''}" data-price="${p}">${p}</button>`).join('')}</div></div>
+      <div class="card" style="margin:0"><div class="label">Получится${corp ? ' в ' + esc(cn) : ''}</div>
         ${Object.entries(combined).sort((x, y) => y[1] - x[1]).map(([h, n]) => `<div class="pay-row"><span>${esc(holderName(h))}${h === 'p:' + pres ? ' ★' : ''}</span><span>${n} акц. · ${n * 10}%</span></div>`).join('')}
-        <div class="pay-row"><span>Казна</span><span class="money">${fmt((A.treasury || 0) + (B.treasury || 0))}</span></div></div>` : ''}`;
+        <div class="pay-row"><span>Баланс</span><span class="money">${fmt((A.treasury || 0) + (B.treasury || 0))}</span></div></div>` : ''}`;
     foot.className = 'sheet-foot';
     foot.innerHTML = `<button class="btn-main" id="mg-go" ${A && B && corp && pres ? '' : 'disabled'}>Провести слияние</button>`;
     bind(body, 'ma', x => { a = x; draw(); });
     bind(body, 'mb', x => { b = x; draw(); });
-    bind(body, 'mc', x => { corp = x; draw(); });
+    bind(body, 'mc', x => { const [k, i] = x.split('|'); corp = k; corpVar = +i; draw(); });
     bind(body, 'pick-p', p => { pres = p; draw(); });
     bind(body, 'price', p => { price = +p; draw(); });
     $('#mg-go').onclick = () => {
-      const ops = [{ k: 'launch', co: corp, price: pr, president: pres }];
+      const ops = [{ k: 'launch', co: corp, variant: corpVar ?? '', price: pr, president: pres }];
       Object.entries(combined).forEach(([h, n]) => ops.push({ k: 'shares', co: corp, from: 'none', to: h, n }));
       if (A.treasury) ops.push({ k: 'xfer', from: 'c:' + a, to: 'c:' + corp, amt: A.treasury });
       if (B.treasury) ops.push({ k: 'xfer', from: 'c:' + b, to: 'c:' + corp, amt: B.treasury });
       ops.push({ k: 'close', co: a }, { k: 'close', co: b });
-      record(`Слияние: ${a} + ${b} → ${corp}, президент ${pname(pres)}, цена ${pr}`, ops);
-      closeSheet(); toast(corp + ' создана', 'ok');
+      record(`Слияние: ${dn(a)} + ${dn(b)} → ${cn}, президент ${pname(pres)}, цена ${pr}`, ops);
+      closeSheet(); toast(cn + ' создана', 'ok');
     };
   });
 }
